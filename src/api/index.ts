@@ -16,6 +16,7 @@ export { pageApi } from './modules/system/page'
 export { statsApi } from './modules/system/stats'
 export { uploadApi } from './modules/system/upload'
 export { dictApi } from './modules/system/dict'
+export { coverApi } from './modules/system/cover'
 
 // 类型导出 - 用户模块
 export type { User } from './modules/user/auth'
@@ -30,3 +31,4 @@ export type { Menu } from './modules/system/menu'
 export type { Theme } from './modules/system/theme'
 export type { Page, PageListParams } from './modules/system/page'
 export type { DashboardStats } from './modules/system/stats'
+export type { Cover, CoverListParams, CreateCoverData, UpdateCoverData } from './modules/system/cover'

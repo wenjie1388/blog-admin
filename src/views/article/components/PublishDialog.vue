@@ -7,12 +7,7 @@
     destroy-on-close
     @close="handleClose"
   >
-    <el-form
-      ref="formRef"
-      :model="formData"
-      :rules="rules"
-      label-width="80px"
-    >
+    <el-form ref="formRef" :model="formData" :rules="rules" label-width="80px">
       <el-form-item label="类型" prop="articleType">
         <el-radio-group v-model="formData.articleType">
           <el-radio value="original">原创</el-radio>
@@ -22,7 +17,12 @@
       </el-form-item>
 
       <el-form-item label="分类" prop="categoryId">
-        <el-select v-model="formData.categoryId" placeholder="选择分类" clearable style="width: 100%">
+        <el-select
+          v-model="formData.categoryId"
+          placeholder="选择分类"
+          clearable
+          style="width: 100%"
+        >
           <el-option
             v-for="category in categories"
             :key="category.id"
@@ -41,17 +41,9 @@
           placeholder="选择标签"
           style="width: 100%"
         >
-          <el-option
-            v-for="tag in tags"
-            :key="tag.id"
-            :label="tag.name"
-            :value="tag.id"
-          >
+          <el-option v-for="tag in tags" :key="tag.id" :label="tag.name" :value="tag.id">
             <div class="tag-option">
-              <span
-                class="tag-color-dot"
-                :style="{ backgroundColor: tag.color }"
-              />
+              <span class="tag-color-dot" :style="{ backgroundColor: tag.color }" />
               <span>{{ tag.name }}</span>
             </div>
           </el-option>
@@ -62,6 +54,8 @@
         <div class="cover-section">
           <div class="cover-main">
             <el-upload
+              draga
+              multiple
               class="cover-uploader"
               :action="uploadAction"
               :headers="uploadHeaders"
@@ -69,11 +63,21 @@
               :on-success="handleUploadSuccess"
               :before-upload="beforeUpload"
             >
-              <img v-if="formData.coverImage" :src="formData.coverImage" class="cover-preview" />
+              <img
+                v-if="formData.coverImage"
+                :src="formData.coverImage"
+                class="cover-preview"
+              />
               <div v-else class="cover-upload-placeholder">
-                <el-icon class="cover-upload-icon"><Plus /></el-icon>
+                <el-icon class="el-icon--upload"><upload-filled /></el-icon>
                 <span class="cover-upload-text">上传封面</span>
               </div>
+              <template #tip>
+                <div class="el-upload__tip">
+                  1、jpg/png 格式，大小不超过 500kb <br />
+                  2、不上传封面将自动提取文章首图，无图片则使用随机封面
+                </div>
+              </template>
             </el-upload>
             <el-button
               v-if="formData.coverImage"
@@ -86,31 +90,24 @@
               移除
             </el-button>
           </div>
-          <div v-if="!formData.coverImage" class="default-covers">
-            <span class="default-covers-label">或选择默认封面：</span>
-            <div class="default-covers-grid">
-              <img
-                v-for="(url, index) in defaultCovers"
-                :key="index"
-                :src="url"
-                class="default-cover-item"
-                :class="{ 'is-selected': formData.coverImage === url }"
-                @click="formData.coverImage = url"
-              />
-            </div>
-          </div>
-          <p v-if="!formData.coverImage" class="cover-hint">不上传封面将自动提取文章首图，无图片则使用随机封面</p>
+          <p class="cover-hint"></p>
         </div>
       </el-form-item>
 
       <el-form-item label="摘要" prop="excerpt">
-        <div class="excerpt-wrapper" @mouseenter="showAiBtn = true" @mouseleave="showAiBtn = false">
+        <div
+          class="excerpt-wrapper"
+          @mouseenter="showAiBtn = true"
+          @mouseleave="showAiBtn = false"
+        >
           <el-input
             v-model="formData.excerpt"
             type="textarea"
             :rows="4"
+            :maxlength="500"
             placeholder="文章摘要，不填写将自动提取"
             resize="none"
+            show-word-limit
           />
           <transition name="fade">
             <el-button
@@ -131,132 +128,133 @@
     <template #footer>
       <div class="dialog-footer">
         <el-button @click="handleClose">取消</el-button>
-        <el-button type="primary" :loading="loading" @click="handleConfirm">确认发布</el-button>
+        <el-button type="primary" :loading="loading" @click="handleConfirm"
+          >确认发布</el-button
+        >
       </div>
     </template>
   </el-dialog>
 </template>
 
 <script setup lang="ts">
-import { ref, watch, computed } from 'vue'
-import { ElMessage } from 'element-plus'
-import type { Category } from '@/api'
-import type { Tag } from '@/api/modules/article/tag'
+import { ref, watch, computed } from "vue";
+import { ElMessage } from "element-plus";
+import type { Category } from "@/api";
+import type { Tag } from "@/api/modules/article/tag";
+import { UploadFilled } from "@element-plus/icons-vue";
 
 const props = defineProps<{
-  modelValue: boolean
-  categories: Category[]
-  tags: Tag[]
-  loading?: boolean
-  generatingExcerpt?: boolean
+  modelValue: boolean;
+  categories: Category[];
+  tags: Tag[];
+  loading?: boolean;
+  generatingExcerpt?: boolean;
   initialData: {
-    categoryId?: number | null
-    tagIds?: number[]
-    coverImage?: string | null
-    excerpt?: string
-    articleType?: 'original' | 'reprint' | 'ai'
-  }
-}>()
+    categoryId?: number | null;
+    tagIds?: number[];
+    coverImage?: string | null;
+    excerpt?: string;
+    articleType?: "original" | "reprint" | "ai";
+  };
+}>();
 
 const emit = defineEmits<{
-  (e: 'update:modelValue', value: boolean): void
-  (e: 'confirm', data: {
-    categoryId: number | null
-    tagIds: number[]
-    coverImage: string
-    excerpt: string
-    articleType: 'original' | 'reprint' | 'ai'
-  }): void
-  (e: 'cancel'): void
-  (e: 'generate-excerpt'): void
-}>()
+  (e: "update:modelValue", value: boolean): void;
+  (
+    e: "confirm",
+    data: {
+      categoryId: number | null;
+      tagIds: number[];
+      coverImage: string;
+      excerpt: string;
+      articleType: "original" | "reprint" | "ai";
+    }
+  ): void;
+  (e: "cancel"): void;
+  (e: "generate-excerpt"): void;
+}>();
 
 const visible = computed({
   get: () => props.modelValue,
-  set: (val) => emit('update:modelValue', val)
-})
+  set: (val) => emit("update:modelValue", val),
+});
 
-const formRef = ref()
-const showAiBtn = ref(false)
-const defaultCovers = [
-  'https://picsum.photos/seed/blog1/800/400',
-  'https://picsum.photos/seed/blog2/800/400',
-  'https://picsum.photos/seed/blog3/800/400',
-  'https://picsum.photos/seed/blog4/800/400',
-  'https://picsum.photos/seed/blog5/800/400',
-  'https://picsum.photos/seed/blog6/800/400',
-]
+const formRef = ref();
+const showAiBtn = ref(false);
 const formData = ref({
-  articleType: 'original' as 'original' | 'reprint' | 'ai',
+  articleType: "original" as "original" | "reprint" | "ai",
   categoryId: null as number | null,
   tagIds: [] as number[],
-  coverImage: '',
-  excerpt: ''
-})
+  coverImage: "",
+  excerpt: "",
+});
 
 const rules = {
-  categoryId: [{ required: true, message: '请选择分类', trigger: 'change' }]
-}
+  categoryId: [{ required: true, message: "请选择分类", trigger: "change" }],
+};
 
-const uploadAction = '/api/upload/image'
+const uploadAction = "/api/upload/image";
 const uploadHeaders = {
-  Authorization: `Bearer ${localStorage.getItem('admin_token')}`,
-}
+  Authorization: `Bearer ${localStorage.getItem("admin_token")}`,
+};
 
 // 监听弹窗打开，初始化表单数据
-watch(() => props.modelValue, (val) => {
-  if (val) {
-    formData.value = {
-      articleType: props.initialData.articleType ?? 'original',
-      categoryId: props.initialData.categoryId ?? null,
-      tagIds: props.initialData.tagIds ?? [],
-      coverImage: props.initialData.coverImage ?? '',
-      excerpt: props.initialData.excerpt ?? ''
+watch(
+  () => props.modelValue,
+  (val) => {
+    if (val) {
+      formData.value = {
+        articleType: props.initialData.articleType ?? "original",
+        categoryId: props.initialData.categoryId ?? null,
+        tagIds: props.initialData.tagIds ?? [],
+        coverImage: props.initialData.coverImage ?? "",
+        excerpt: props.initialData.excerpt ?? "",
+      };
     }
   }
-})
+);
 
 function handleUploadSuccess(response: any) {
   if (response.success) {
-    formData.value.coverImage = response.data.url
-    ElMessage.success('上传成功')
+    formData.value.coverImage = response.data.url;
+    ElMessage.success("上传成功");
   }
 }
 
 function beforeUpload(file: File) {
-  const isImage = file.type.startsWith('image/')
+  const isImage = file.type.startsWith("image/");
   if (!isImage) {
-    ElMessage.error('只能上传图片文件')
-    return false
+    ElMessage.error("只能上传图片文件");
+    return false;
   }
-  const isLt2M = file.size / 1024 / 1024 < 2
+  const isLt2M = file.size / 1024 / 1024 < 2;
   if (!isLt2M) {
-    ElMessage.error('图片大小不能超过2MB')
-    return false
+    ElMessage.error("图片大小不能超过2MB");
+    return false;
   }
-  return true
+  return true;
 }
 
 async function generateExcerpt() {
-  emit('generate-excerpt')
+  emit("generate-excerpt");
 }
 
 async function handleConfirm() {
-  const valid = await formRef.value?.validate()
-  if (!valid) return
+  const valid = await formRef.value?.validate();
+  if (!valid) return;
 
-  emit('confirm', {
+  emit("confirm", {
     articleType: formData.value.articleType,
     categoryId: formData.value.categoryId,
     tagIds: formData.value.tagIds,
     coverImage: formData.value.coverImage,
-    excerpt: formData.value.excerpt
-  })
+    excerpt: formData.value.excerpt,
+  });
 }
 
 function handleClose() {
-  emit('cancel')
-  visible.value = false
+  emit("cancel");
+  visible.value = false;
 }
 </script>
 
@@ -264,6 +262,17 @@ function handleClose() {
 .excerpt-wrapper {
   position: relative;
   width: 100%;
+
+  :deep(.el-textarea__inner) {
+    padding-bottom: 20px;
+  }
+
+  :deep(.el-input__count) {
+    bottom: 2px;
+    right: 8px;
+    background: transparent;
+    line-height: 16px;
+  }
 
   .ai-excerpt-btn {
     position: absolute;

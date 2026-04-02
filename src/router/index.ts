@@ -57,6 +57,12 @@ const routes: RouteRecordRaw[] = [
             component: () => import('@/views/article/Tags.vue'),
             meta: { title: '标签管理' },
           },
+          {
+            path: 'covers',
+            name: 'Covers',
+            component: () => import('@/views/system/covers/index.vue'),
+            meta: { title: '封面管理' },
+          },
         ],
       },
       {
