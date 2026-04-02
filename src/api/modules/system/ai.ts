@@ -83,7 +83,14 @@ export const aiApi = {
   // 测试AI配置连接
   testConfig(id: number) {
     return request.post<DataResponse<{ message: string; provider: string }>>(`/ai/configs/${id}/test`, {}, {
-      timeout: 60000 
+      timeout: 60000
+    })
+  },
+
+  // AI生成摘要
+  generateExcerpt(data: { content: string; maxLength?: number }) {
+    return request.post<DataResponse<{ excerpt: string; provider: string; model: string }>>('/ai/generate-excerpt', data, {
+      timeout: 60000
     })
   },
 

@@ -13,6 +13,14 @@
       :rules="rules"
       label-width="80px"
     >
+      <el-form-item label="类型" prop="articleType">
+        <el-radio-group v-model="formData.articleType">
+          <el-radio value="original">原创</el-radio>
+          <el-radio value="reprint">转载</el-radio>
+          <el-radio value="ai">AI生成</el-radio>
+        </el-radio-group>
+      </el-form-item>
+
       <el-form-item label="分类" prop="categoryId">
         <el-select v-model="formData.categoryId" placeholder="选择分类" clearable style="width: 100%">
           <el-option
@@ -50,30 +58,73 @@
         </el-select>
       </el-form-item>
 
-      <el-form-item label="封面" prop="coverImage">
-        <el-upload
-          class="cover-uploader"
-          :action="uploadAction"
-          :headers="uploadHeaders"
-          :show-file-list="false"
-          :on-success="handleUploadSuccess"
-          :before-upload="beforeUpload"
-        >
-          <img v-if="formData.coverImage" :src="formData.coverImage" class="cover-preview" />
-          <div v-else class="cover-upload-placeholder">
-            <el-icon class="cover-upload-icon"><Plus /></el-icon>
-            <span class="cover-upload-text">点击上传封面</span>
+      <el-form-item label="封面">
+        <div class="cover-section">
+          <div class="cover-main">
+            <el-upload
+              class="cover-uploader"
+              :action="uploadAction"
+              :headers="uploadHeaders"
+              :show-file-list="false"
+              :on-success="handleUploadSuccess"
+              :before-upload="beforeUpload"
+            >
+              <img v-if="formData.coverImage" :src="formData.coverImage" class="cover-preview" />
+              <div v-else class="cover-upload-placeholder">
+                <el-icon class="cover-upload-icon"><Plus /></el-icon>
+                <span class="cover-upload-text">上传封面</span>
+              </div>
+            </el-upload>
+            <el-button
+              v-if="formData.coverImage"
+              type="danger"
+              size="small"
+              link
+              class="cover-remove-btn"
+              @click="formData.coverImage = ''"
+            >
+              移除
+            </el-button>
           </div>
-        </el-upload>
+          <div v-if="!formData.coverImage" class="default-covers">
+            <span class="default-covers-label">或选择默认封面：</span>
+            <div class="default-covers-grid">
+              <img
+                v-for="(url, index) in defaultCovers"
+                :key="index"
+                :src="url"
+                class="default-cover-item"
+                :class="{ 'is-selected': formData.coverImage === url }"
+                @click="formData.coverImage = url"
+              />
+            </div>
+          </div>
+          <p v-if="!formData.coverImage" class="cover-hint">不上传封面将自动提取文章首图，无图片则使用随机封面</p>
+        </div>
       </el-form-item>
 
       <el-form-item label="摘要" prop="excerpt">
-        <el-input
-          v-model="formData.excerpt"
-          type="textarea"
-          :rows="4"
-          placeholder="文章摘要，不填写将自动提取"
-        />
+        <div class="excerpt-wrapper" @mouseenter="showAiBtn = true" @mouseleave="showAiBtn = false">
+          <el-input
+            v-model="formData.excerpt"
+            type="textarea"
+            :rows="4"
+            placeholder="文章摘要，不填写将自动提取"
+            resize="none"
+          />
+          <transition name="fade">
+            <el-button
+              v-show="showAiBtn || props.generatingExcerpt"
+              type="primary"
+              size="small"
+              :loading="props.generatingExcerpt"
+              @click="generateExcerpt"
+              class="ai-excerpt-btn"
+            >
+              AI生成
+            </el-button>
+          </transition>
+        </div>
       </el-form-item>
     </el-form>
 
@@ -97,11 +148,13 @@ const props = defineProps<{
   categories: Category[]
   tags: Tag[]
   loading?: boolean
+  generatingExcerpt?: boolean
   initialData: {
     categoryId?: number | null
     tagIds?: number[]
     coverImage?: string | null
     excerpt?: string
+    articleType?: 'original' | 'reprint' | 'ai'
   }
 }>()
 
@@ -112,8 +165,10 @@ const emit = defineEmits<{
     tagIds: number[]
     coverImage: string
     excerpt: string
+    articleType: 'original' | 'reprint' | 'ai'
   }): void
   (e: 'cancel'): void
+  (e: 'generate-excerpt'): void
 }>()
 
 const visible = computed({
@@ -122,7 +177,17 @@ const visible = computed({
 })
 
 const formRef = ref()
+const showAiBtn = ref(false)
+const defaultCovers = [
+  'https://picsum.photos/seed/blog1/800/400',
+  'https://picsum.photos/seed/blog2/800/400',
+  'https://picsum.photos/seed/blog3/800/400',
+  'https://picsum.photos/seed/blog4/800/400',
+  'https://picsum.photos/seed/blog5/800/400',
+  'https://picsum.photos/seed/blog6/800/400',
+]
 const formData = ref({
+  articleType: 'original' as 'original' | 'reprint' | 'ai',
   categoryId: null as number | null,
   tagIds: [] as number[],
   coverImage: '',
@@ -142,6 +207,7 @@ const uploadHeaders = {
 watch(() => props.modelValue, (val) => {
   if (val) {
     formData.value = {
+      articleType: props.initialData.articleType ?? 'original',
       categoryId: props.initialData.categoryId ?? null,
       tagIds: props.initialData.tagIds ?? [],
       coverImage: props.initialData.coverImage ?? '',
@@ -171,11 +237,16 @@ function beforeUpload(file: File) {
   return true
 }
 
+async function generateExcerpt() {
+  emit('generate-excerpt')
+}
+
 async function handleConfirm() {
   const valid = await formRef.value?.validate()
   if (!valid) return
 
   emit('confirm', {
+    articleType: formData.value.articleType,
     categoryId: formData.value.categoryId,
     tagIds: formData.value.tagIds,
     coverImage: formData.value.coverImage,
@@ -190,6 +261,28 @@ function handleClose() {
 </script>
 
 <style scoped lang="scss">
+.excerpt-wrapper {
+  position: relative;
+  width: 100%;
+
+  .ai-excerpt-btn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 1;
+  }
+}
+
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.2s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
 .cover-uploader {
   :deep(.el-upload) {
     border: 1px dashed #dcdfe6;
@@ -231,6 +324,63 @@ function handleClose() {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.cover-section {
+  width: 100%;
+
+  .cover-main {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .cover-remove-btn {
+    flex-shrink: 0;
+  }
+}
+
+.default-covers {
+  margin-top: 12px;
+
+  .default-covers-label {
+    font-size: 13px;
+    color: #909399;
+    margin-bottom: 8px;
+    display: block;
+  }
+
+  .default-covers-grid {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .default-cover-item {
+    width: 80px;
+    height: 50px;
+    object-fit: cover;
+    border-radius: 6px;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: all 0.2s ease;
+
+    &:hover {
+      border-color: #409eff;
+      transform: scale(1.05);
+    }
+
+    &.is-selected {
+      border-color: #409eff;
+      box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.3);
+    }
+  }
+}
+
+.cover-hint {
+  font-size: 12px;
+  color: #909399;
+  margin-top: 8px;
 }
 
 .tag-option {

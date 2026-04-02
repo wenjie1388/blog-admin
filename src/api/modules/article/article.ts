@@ -12,6 +12,7 @@ export interface Article {
   coverImage: string 
   categoryId: number | null
   tags: string | null
+  tagsList?: Array<{ id: number; name: string; color?: string }>
   articleType?: 'original' | 'reprint' | 'ai'
   status: 'draft' | 'published' | 'archived'
   viewCount: number
